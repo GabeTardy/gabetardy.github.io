@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8"/>
+    <title>Gabe Tardy: MemoryTool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@200..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="/gabetardy.css">
+    <link rel="shortcut icon" type="image/png" href="/favicon.png">
+</head>
+<body>
+    <header id="mainHeader">
+        <div id="splash">
+            <a id="home" href="/"><span id="headerName">GabeTardy</span><span>.github.io</span></a>
+        </div>
+        <nav id="nav">
+            [ Work:
+            <a href="/MS">MS</a>
+            •
+            <a href="/PhD">PhD</a>
+            •
+            <a href="/Misc">Misc</a>
+            •
+            <a href="/Index">Index</a>]
+            &nbsp;•
+            <a href="/Mods">Mods</a>
+            •
+            <a href="/MemoryTool" class="isCurrentPage">MemoryTool</a>
+            •
+            <a href="/Teaching">Teaching</a>
+        </nav>
+    </header>
+    <style>
+        #input-textarea{
+            background: var(--base02);
+            width: 100%;
+            height: 250px;
+            font-family: 'Inconsolata', monospace;
+            color: var(--base0);
+        }
+
+        /* #submit-memory{
+            font-family: 'Inconsolata', monospace;
+            background: var(--base01);
+            border: 1px solid var(--base0);
+            color: var(--base0);
+        }
+
+        #submit-memory:hover{
+            background: var(--base0);
+        } */
+        
+        .memory-step{
+            display: none;
+        }
+        .current-memory-step{
+            display: block !important;
+        }
+    </style>
+    <div id="content">
+        <h1>MemoryTool</h1> 
+        <p>A lightweight typing memory tester that I wrote in a morning for a role.</p>
+
+        <div class="memory-step current-memory-step" id="memory-slide-1">
+            <h1>Input</h1>
+            <textarea id="input-textarea"></textarea>
+            <button id="SLaC" onclick="SLaC()">Save Line and Clear</button>
+            • Bulk import lines as JSON array (<a href="example.json">Example</a>): <input type="file" id="fileInput" accept="application/json">
+        </div>
+        <div class="memory-step" id="memory-slide-2">
+            <h1>Memorize</h1>
+            <div id="by-word-nval">
+                <span>Every <b  id="nlabel-1">3</b> word(s) is removed.</span>
+                <input type="range" min="1" max="10" value="3" class="slider" id="nval-1" onchange="changeNWords()">
+                <button id="reset-by-word" onclick="ByWord()">Randomize Removed Words</button>
+            </div>
+            <div id="by-letter-nval">
+                <span>In those removed words, <b id="nlabel-2">2</b> letter(s) are given as a hint.</span>
+                <input type="range" min="0" max="10" value="2" class="slider" id="nval-2" onchange="changeNLetters()">
+                <!-- <button id="reset-by-letter" onclick="ByLetter()">Reset</button> -->
+            </div>
+            <hr>
+            <div id="by-word">
+
+            </div>
+        </div>
+        <div class="memory-step" id="memory-slide-3">
+            <h1>Step 3. Only Given First N Letters</h1>
+            
+            <div id="by-letter">
+
+            </div>
+        </div>
+        <hr>
+        <button id="resetMS" disabled onclick="resetMemoryStep()" style="display: none;">Reset</button>
+        <button id="regressMS" disabled onclick="regressMemoryStep()">Back to Input</button>
+        <button id="progressMS" disabled onclick="progressMemoryStep()">Memorize</button>
+        <select id="line-select">
+            <option disabled selected>Select a previous line (loading)...</option>
+        </select>
+        <button id="delete-line" onclick="removeLine()">Delete This Line</button>
+        <button id="delete-everything" onclick="deleteLines()">Delete All Lines</button>
+    </div>
+    <script type="text/javascript">
+        var currentStep = 1;
+        var lines = JSON.parse(localStorage.getItem('gt-memorytool-lines') || '[]');
+        var currentLineIndex = lines.length > 0 ? 0 : -1;
+
+        // For nth-word.
+        var nWords = 3;
+        var nLetters = 2;
+
+        // document.getElementById("input-textarea").value = lines[0] || "";
+
+        // Was originally going to have more progression steps but I suddenly realized that everything could be combined together. Ultimately, this is just used for possible future work.
+        var progressionActions = [
+            function(){
+
+            },
+            function(){
+                // Save this line to localstorage
+                SLaC();
+
+                // populate new textarea correctly
+                ByWord();
+            }
+        ];
+
+        function SLaC(){
+            var newLine = document.getElementById("input-textarea").value;
+            if(!lines.includes(newLine)){
+                lines.push(newLine);
+                currentLineIndex = lines.length - 1;
+            }
+            localStorage.setItem('gt-memorytool-lines', JSON.stringify(lines));
+            repopulateLineOptions();
+            document.getElementById("input-textarea").value = "";
+        }
+        
+        var maxStep = progressionActions.length;
+
+        function resetMemoryStep(){
+            if(currentStep !== 1){
+                currentStep = 1;
+                onMemoryStepChanged();
+            }
+        }
+
+        function progressMemoryStep(){
+            if(currentStep !== maxStep){
+                progressionActions[currentStep]();
+                currentStep++;
+                onMemoryStepChanged();
+            }
+        }
+
+        function regressMemoryStep(){
+            if(currentStep !== 1){
+                currentStep--;
+                onMemoryStepChanged();
+            }
+        }
+
+        function progressMemoryStep(){
+            if(currentLineIndex !== maxStep){
+                progressionActions[currentStep]();
+                currentStep++;
+                onMemoryStepChanged();
+            }
+        }
+
+        function regressMemoryStep(){
+            if(currentStep !== 1){
+                currentStep--;
+                onMemoryStepChanged();
+            }
+        }
+
+        function onMemoryStepChanged(){
+            // make sure correct buttons are disabled
+            var thereIsPrevious = currentStep !== 1;
+            var thereIsNext = currentStep !== maxStep;
+            document.getElementById("resetMS").disabled = !thereIsPrevious;
+            document.getElementById("regressMS").disabled = !thereIsPrevious;
+            document.getElementById("progressMS").disabled = !thereIsNext;
+
+            // hide all steps
+            var q = document.getElementsByClassName("memory-step");
+            for(var e of q){
+                if(e.id != "memory-slide-" + currentStep){
+                    e.classList.remove("current-memory-step");
+                }else{
+                    e.classList.add("current-memory-step");
+                }
+            }
+        }
+
+        onMemoryStepChanged();
+
+        // Utility functions for steps
+        function removeLine(){
+            if(currentLineIndex >= 0 && currentLineIndex < lines.length && lines.length > 0){
+                lines.splice(currentLineIndex, 1);
+                document.getElementById("input-textarea").value = "";
+
+                localStorage.setItem('gt-memorytool-lines', JSON.stringify(lines));
+                
+                // could be subject to future optimizations
+                repopulateLineOptions();
+
+                // Regress a line
+                currentLineIndex--;
+
+                // Prevent overflow mistake
+                if(currentLineIndex < 0 && lines.length > 0){
+                    currentLineIndex = 0;
+                }
+
+                document.getElementById("line-select").value = currentLineIndex;
+                ByWord();
+            }
+        }
+
+        document.getElementById("line-select").addEventListener("change", e => {
+            document.getElementById("input-textarea").value = lines[e.target.value];
+            currentLineIndex = e.target.value;
+            ByWord();
+        });
+
+        function repopulateLineOptions(){
+            document.getElementById("line-select").innerHTML = "<option value='default' disabled selected>Select a previous line...</option>";
+
+            for(var i = 0; i < lines.length; i++){
+                var line = lines[i];
+                document.getElementById("line-select").innerHTML += `
+                    <option value=${i}>${line.substr(0, Math.min(36, line.length)) + (line.length < 36 ? "" : "...")}</option>
+                `;
+            }
+        }
+
+        repopulateLineOptions();
+
+        function ByWord(everyN = nWords, everyL = nLetters){
+            if(currentLineIndex >= lines.length || currentLineIndex < 0) return;
+            var container = document.getElementById("by-word");
+            container.innerHTML = "";
+            var randomOffset = Math.floor(Math.random()*(everyN));
+            var linesSplit = lines[currentLineIndex].split(/\s+/);
+            var inputIndex = 0;
+            linesSplit.forEach((word, index) => {
+                if((index + 1 + randomOffset) % everyN === 0){
+                    var input = document.createElement("input");
+                    input.disabled = inputIndex !== 0;
+
+                    var [__unused, actualWord, punctuation] = word.match(/^(\w+)([.,!?;:]*)$/) || [null, "", ""];
+
+                    var testedWord = everyL > actualWord.length ? "" : actualWord.substr(everyL, actualWord.length - everyL);
+                    var prefixWord = actualWord.substr(0, actualWord.length - testedWord.length);
+
+                    input.dataset.expectedValue = input.title = testedWord;
+                    input.dataset.index = inputIndex;
+                    input.style.width = (testedWord.length + 1) + "em";
+
+                    container.innerHTML += prefixWord;
+
+                    if(testedWord.length > 0){
+                        container.appendChild(input);
+                        inputIndex++;
+                    }
+
+                    container.innerHTML += punctuation;
+                } else {
+                    container.innerHTML += `<span>${word}</span>`;
+                }
+                container.innerHTML += ` `;
+            });
+
+            document.querySelectorAll("#by-word input").forEach(e => {
+                e.addEventListener("keyup", () => {
+                    TryProgressInput(container, e);
+                });
+            });
+        }
+
+        function TryProgressInput(container, thisObj){
+            console.log(thisObj.value);
+            if (thisObj.value.trim() !== "") {
+                console.log(thisObj.value.length > thisObj.dataset.expectedValue.length);
+                if(thisObj.value.length > thisObj.dataset.expectedValue.length){
+                    thisObj.value = thisObj.value.substr(0, thisObj.value.length-1);
+                }
+                
+                if(thisObj.value == thisObj.dataset.expectedValue){
+                    var next = container.querySelector(
+                        `input[data-index='${+thisObj.dataset.index + 1}']`
+                    );
+                    if (next) {
+                        next.disabled = false;
+                        next.focus();
+                    }
+                }
+            }
+        }
+
+        function changeNWords(){
+            nWords = document.getElementById("nval-1").value;
+            document.getElementById("nlabel-1").textContent = nWords;
+            ByWord();
+        }
+
+        function changeNLetters(){
+            nLetters = document.getElementById("nval-2").value;
+            document.getElementById("nlabel-2").textContent = nLetters;
+            ByWord();
+        }
+
+        fileInput.addEventListener("change", (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    var c = JSON.parse(e.target.result);
+                    lines = lines.concat(c);
+                    localStorage.setItem('gt-memorytool-lines', JSON.stringify(lines));
+                    repopulateLineOptions();
+                } catch (err) {
+                    console.error(err);
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        function deleteLines(){
+            lines = [];
+            localStorage.setItem('gt-memorytool-lines', JSON.stringify(lines));
+            repopulateLineOptions();
+            currentStep = 1;
+            onMemoryStepChanged();
+        }
+    </script>
+</body>
+</html>
