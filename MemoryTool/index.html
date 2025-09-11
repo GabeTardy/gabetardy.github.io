@@ -298,7 +298,7 @@
         }
 
         function TryProgressInput(container, thisObj){
-            thisObj.value = thisObj.value.trim();
+            thisObj.value = thisObj.value.replace(/\W+/gim,"");
             if (thisObj.value !== "") {
                 if(thisObj.value.length > thisObj.dataset.expectedValue.length){
                     thisObj.value = thisObj.value.substr(0, thisObj.value.length-1);
