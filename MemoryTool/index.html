@@ -119,6 +119,11 @@
         var nWords = localStorage.getItem('gt-memorytool-nw') || 3;
         var nLetters = localStorage.getItem('gt-memorytool-nl') || 2;
 
+        document.getElementById("nval-1").value = nWords;
+        document.getElementById("nval-2").value = nLetters;
+        document.getElementById("nlabel-1").textContent = nWords;
+        document.getElementById("nlabel-2").textContent = nLetters;
+
         // document.getElementById("input-textarea").value = lines[0] || "";
 
         // Was originally going to have more progression steps but I suddenly realized that everything could be combined together. Ultimately, this is just used for possible future work.
