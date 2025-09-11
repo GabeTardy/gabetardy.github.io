@@ -303,7 +303,7 @@
                     thisObj.value = thisObj.value.substr(0, thisObj.value.length-1);
                 }
                 
-                if(thisObj.value == thisObj.dataset.expectedValue){
+                if(thisObj.value.toLowerCase() == thisObj.dataset.expectedValue.toLowerCase()){
                     var next = container.querySelector(
                         `input[data-index='${+thisObj.dataset.index + 1}']`
                     );
