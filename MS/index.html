@@ -33,7 +33,29 @@
     </header>
     <div id="content">
         <h1>Main Project Introduction</h1>
-        <p>My reseearch is concerned with snap-through buckling of shallow sinusoidal arches under sinusoidal loading, a problem which has been explored in great depth in previous literature due to having an exact solution. However, special cases involving specialized or complicated material models have barely been explored. My research seeks to rectify this issue for viscoelastic (stress-relaxing over time) and bimodulus (different tensile/compressive linear elastic behavior) materials.</p>
+        <p>My research was concerned with snap-through buckling of shallow sinusoidal arches under sinusoidal loading, a problem which has been explored in great depth in previous literature due to having an exact solution. However, special cases involving specialized or complicated material models have barely been explored. My research sought to rectify this issue for viscoelastic (stress-relaxing over time) and bimodular (different tensile/compressive linear elastic behavior) materials.</p>
+        <p>This research culminated with the publication of my thesis, entitled "Finite Element Modeling of Snap-Buckling of Shallow Arches With Bimodular Materials".</p>
+
+        <h1>Associated Publications</h1>
+        <p>† Denotes Corresponding Author</p>
+        <div class="pubHolder">
+            <div class="pub">
+                <div class="pubHeader">
+                    <div class="pubName">Finite Element Modeling of Snap-Buckling of Shallow Arches With Bimodular Materials</div>
+                    <span class="pubAuthors"><span class="pubMe">Tardy, Gabriel J†</span></span> •
+                    <span class="pubDate">May 2026</span> • 
+                    <span class="pubLoc">Tennessee Technological University ProQuest Dissertations & Theses 2026.32669256</span>
+                </div>
+                <div class="pubBody">
+                    <p>While typical buckling is traditionally viewed as a failure state for structures, snap-buckling is unique in that its potential for reversibility and its hysteretic energy dissipation make it desirable for applications in impact resistance and actuation across a wide variety of aerospace and mechanical contexts. As a classical problem in nonlinear mechanics, the analysis of basic snap-buckling cases has been long understood in the literature; therefore, modern research on snap-buckling often prioritizes the consideration of special or novel material behaviors.</p>
+                    <p>Bimodular materials constitute a special class of materials that exhibit unequal resistance to tension and compression. However, bimodular material models are not typically available in traditional commercial finite element solvers. Consequently, snap-buckling of one-dimensional bimodular arches has not been meaningfully explored in the literature.</p>
+                    <p>Accordingly, in this thesis, the theoretical snap-buckling behavior of bimodular arches is characterized computationally using a finite element procedure implemented in Ansys Mechanical APDL 2025R1 and compared with analytical exact solutions for the traditional unimodular case. A user-defined material subroutine employing the first invariant criterion as a “switch” is implemented to capture bimodular constitutive behavior within the finite element framework and validated against exact solutions for several representative beam-bending problems. Based on the finite element results, bimodular snap-through is found to be primarily controlled by the compressive modulus (or stiffness), while snap-back can be modeled by a bespoke function of the modular ratio. Finally, surfaces based on these resulting critical loads for snap-buckling of bimodular shallow arches are presented for use in design.</p>
+                    <p>
+                        <a href="https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yEi1pkcAAAAJ&citation_for_view=yEi1pkcAAAAJ:u5HHmVD_uO8C">View on Google Scholar</a>
+                        <a href="https://www.proquest.com/openview/59ef620cee644a5c7b39afdc5c669cce/1?pq-origsite=gscholar&cbl=18750&diss=y">View Publication Directly</a>
+                    </p>
+                </div>
+            </div>
 
         <h1>Main Project Media</h1>
         <div class="videoContainer">
@@ -46,45 +68,27 @@
             <div class="script" name="usermat">
                 <div class="scriptHeader">
                     <span class="scriptFilename">usermat.F</span> •
-                    <span class="scriptName">M. APDL Bimodulus Material Model</span>
+                    <span class="scriptName">Bimodular Material Model for Ansys Mechanical APDL</span>
                 </div>
                 <div class="scriptBody">
-                    This fortran code implements a bimodulus material model for Ansys Mechanical APDL. Specifically, it currently implements a first-invariant-toggled discontinuous linear isotropic material with two Young's moduli and Poisson's ratios. In one dimension, this method reduces to that of Timoshenko 1930 (Strength of Materials Part II - Advanced Theory and Problems); in higher dimensions this method reduces to that proposed by Shapiro 1966 (Deformation of bodies with different tensile and compressive strengths). <span class="b">This script is a hard requirement for any of my macros referencing bimodulus materials.</span> The compatibility of this code with other material models is unknown.
-
-                    <br><br>A complete explanation of how to install this user material can be found in my thesis, Appendix C.
+                    This fortran code implements a bimodular material model for Ansys Mechanical APDL. Specifically, it currently implements a first-invariant-toggled discontinuous linear isotropic material with two Young's moduli and Poisson's ratios. In one dimension, this method reduces to that of Timoshenko 1930 (Strength of Materials Part II - Advanced Theory and Problems); in higher dimensions this method reduces to that proposed by Shapiro 1966 (Deformation of bodies with different tensile and compressive strengths). <span class="b">This script is a hard requirement for any of my macros referencing bimodular materials.</span> The compatibility of this code with other material models is unknown.
                     
-                    <br><br> <a href="https://github.com/GabeTardy/MS-APDL-Macros/blob/main/usermat.F">View in Repository</a>
+                    <br><br> <a href="https://github.com/GabeTardy/MS-Thesis/blob/main/Code/usermat.F">View Code in Repository</a>
                 </div>
             </div>
 
-            <div class="script" name="setBimod">
+            <div class="script" name="usermat">
                 <div class="scriptHeader">
-                    <span class="scriptFilename">setBimod.mac</span> •
-                    <span class="scriptName">Use Bimodulus Material</span>
+                    <span class="scriptFilename">MS-Thesis</span> •
+                    <span class="scriptName">All Other Associated Scripts</span>
                 </div>
                 <div class="scriptBody">
-                    This code is a shorthand for a more complicated and wordy material definition that is typically used for user materials. <span class="b">This script is a hard requirement for any of my macros referencing bimodulus materials.</span>
+                    The rest of the scripts associated with my thesis are generally found in the MS-Thesis repository. This includes all of the Ansys Mechanical APDL macros for modeling snap-buckling of arches with bimodular materials, as well as the Python scripts for rendering the animations used in my thesis defense presentation. For more information, please see the README in the repository.
                     
-                    <br><br> <a href="https://github.com/GabeTardy/MS-APDL-Macros/blob/main/setBimod.mac">View in Repository</a>
+                    <br><br> <a href="https://github.com/GabeTardy/MS-Thesis">View Full Repository</a>
                 </div>
             </div>
         </div>
-
-        <h1>Macros: Meta</h1>
-        <div class="scriptHolder">
-            <div class="script" name="rs">
-                <div class="scriptHeader">
-                    <span class="scriptFilename">rs.mac</span> •
-                    <span class="scriptName">Reset APDL</span>
-                </div>
-                <div class="scriptBody">
-                    This macro resets the APDL environment and applies some configuration variables, and is meant to be run before any new analysis. <span class="b">This script is a hard requirement for all of my other macros.</span>
-                    
-                    <br><br> <a href="https://github.com/GabeTardy/MS-APDL-Macros/blob/main/rs.mac">View in Repository</a>
-                </div>
-            </div>
-        </div>
-        <p>More scripts forthcoming as I further organize my work.</p>
     </div>
 </body>
 </html>

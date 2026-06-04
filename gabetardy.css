@@ -119,6 +119,38 @@ h1{
     font-weight: bold;
 }
 
+/* Publication Modals (similar to script, I guess) */
+.pub{
+    background: var(--base02);
+    margin-bottom: 0.5em;
+}
+
+.pubHeader{
+    border-bottom: 0.1em solid var(--base01);
+    padding: 0.5em;
+}
+
+.pubBody{
+    padding: 0.5em;
+}
+.pubBody p{
+    padding: 0;
+    margin: 0.5em;
+}
+
+.pubHeader .pubName{
+    font-weight: bold;
+}
+
+.pubHeader .pubAuthors{
+    font-style: italic;
+}
+
+.pubHeader .pubMe{
+    font-weight: bold;
+    color: var(--yellow);
+}
+
 .videoContainer{
     position: relative;
     overflow: hidden;
