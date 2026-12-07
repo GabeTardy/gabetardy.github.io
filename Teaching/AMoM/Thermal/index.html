@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Undeformed and deformed contour maps</title>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+
+<style>
+  /* ---- Theme tokens (light by default, dark via prefers-color-scheme) ---- */
+  :root {
+    --bg: #ffffff;
+    --text: #1d1d1f;
+    --text-muted: #6b6b70;
+    --border: #d8d8de;
+    --input-bg: #f5f5f7;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17171a;
+      --text: #ececf0;
+      --text-muted: #9a9aa3;
+      --border: #3a3a42;
+      --input-bg: #232328;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17171a;
+    --text: #ececf0;
+    --text-muted: #9a9aa3;
+    --border: #3a3a42;
+    --input-bg: #232328;
+    color-scheme: dark;
+  }
+
+  /* ---- Layout ---- */
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0 auto;
+    max-width: 1000px;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  p  { margin: 0 0 12px; color: var(--text-muted); }
+
+  .panel {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+
+  .input-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  input[type=text],
+  input[type=number] {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--input-bg);
+    color: var(--text);
+    font: 13px ui-monospace, Menlo, monospace;
+  }
+  input.invalid { border-color: #dd3333; }
+
+  /* A row holding two corner controls: one at the left edge, one at the right */
+  .corner-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 8px 0;
+  }
+  .corner-control {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 190px;
+  }
+  .corner-control.right-aligned { margin-left: auto; }
+  .corner-control input[type=range] { width: 100%; }
+
+  .error-message {
+    min-height: 16px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: #dd3333;
+  }
+
+  .plot { width: 100%; }
+  #undeformedPlot { height: 320px; }
+  #deformedPlot   { height: min(60vh, 480px); }
+</style>
+</head>
+
+<body>
+<h1>Undeformed and deformed contour maps</h1>
+<p>
+  Expressions are JavaScript math: sin, cos, exp, PI, ... are available, and ^ means power.
+  Plots update as you type or drag.
+</p>
+
+<!-- ================= TOP PANEL: undeformed rectangle ================= -->
+<div class="panel" id="undeformedPanel">
+  <h2>Undeformed shape: bilinear field on x in [0, L], y in [-h/2, h/2]</h2>
+
+  <div class="input-grid">
+    <label>L
+      <input type="number" step="any" data-name="L" value="10">
+    </label>
+    <label>h
+      <input type="number" step="any" data-name="h" value="2">
+    </label>
+    <label>contour levels
+      <input type="number" step="1" data-name="levels" value="14">
+    </label>
+
+    <!-- Number box and slider share data-name so they stay in sync -->
+    <div class="corner-control">
+      <label>T__0 (offset)</label>
+      <input type="number" step="any" data-name="T0" value="0">
+      <input type="range" min="-100" max="100" step="1" data-name="T0" value="0">
+    </div>
+  </div>
+
+  <!-- Top corners -->
+  <div class="corner-row">
+    <div class="corner-control">
+      <label>T__tl (top left)</label>
+      <input type="number" step="any" data-name="Ttl" value="100">
+      <input type="range" min="-100" max="100" step="1" data-name="Ttl" value="100">
+    </div>
+    <div class="corner-control right-aligned">
+      <label>T__tr (top right)</label>
+      <input type="number" step="any" data-name="Ttr" value="60">
+      <input type="range" min="-100" max="100" step="1" data-name="Ttr" value="60">
+    </div>
+  </div>
+
+  <div id="undeformedPlot" class="plot"></div>
+
+  <!-- Bottom corners -->
+  <div class="corner-row">
+    <div class="corner-control">
+      <label>T__bl (bottom left)</label>
+      <input type="number" step="any" data-name="Tbl" value="0">
+      <input type="range" min="-100" max="100" step="1" data-name="Tbl" value="0">
+    </div>
+    <div class="corner-control right-aligned">
+      <label>T__br (bottom right)</label>
+      <input type="number" step="any" data-name="Tbr" value="40">
+      <input type="range" min="-100" max="100" step="1" data-name="Tbr" value="40">
+    </div>
+  </div>
+
+  <div class="error-message"></div>
+</div>
+
+<!-- ================= BOTTOM PANEL: deformed (curvilinear) shape ================= -->
+<div class="panel" id="deformedPanel">
+  <h2>Deformed shape: centerline (u(x), v(x)), offset by y along the normal</h2>
+
+  <div class="input-grid">
+    <label>x min
+      <input type="number" step="any" data-name="xMin" value="0">
+    </label>
+    <label>x max
+      <input type="number" step="any" data-name="xMax" value="10">
+    </label>
+    <label>h
+      <input type="number" step="any" data-name="h" value="2">
+    </label>
+    <label>contour levels
+      <input type="number" step="1" data-name="levels" value="14">
+    </label>
+  </div>
+
+  <div class="error-message"></div>
+  <div id="deformedPlot" class="plot"></div>
+</div>
+
+<script>
+/* ========================================================================
+   Shared helpers
+   ======================================================================== */
+
+/** Current text color of the page, so Plotly text matches light/dark mode. */
+function currentTextColor() {
+  return getComputedStyle(document.body).color;
+}
+
+/** Axis settings shared by the 2D plot. */
+function axisStyle(textColor, extraSettings) {
+  return Object.assign(
+    { showgrid: false, zeroline: false, color: textColor, constrain: 'domain' },
+    extraSettings
+  );
+}
+
+/** Find the smallest and largest value in an array of numbers. */
+function minAndMax(values) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  return { min, max };
+}
+
+/* ========================================================================
+   TOP PLOT: undeformed rectangle with a bilinear corner-driven field
+   ======================================================================== */
+
+/** The field from the problem statement. x in [0, L], y in [-h/2, h/2]. */
+function cornerField(x, y, L, h, corners) {
+  const { bottomLeft, bottomRight, topLeft, topRight, offset } = corners;
+
+  const crossTerm = (bottomLeft - bottomRight - topLeft + topRight) * x * y / (L * h);
+  const xTerm     = ((bottomLeft - bottomRight + topLeft - topRight) * x) / (2 * L);
+  const yTerm     = (bottomLeft - topLeft) * y / h;
+  const constant  = bottomLeft / 2 + topLeft / 2;
+
+  return crossTerm - xTerm - yTerm + constant - offset;
+}
+
+function drawUndeformedPlot() {
+  const panel = document.getElementById('undeformedPanel');
+  const errorBox = panel.querySelector('.error-message');
+  errorBox.textContent = '';
+
+  // Read a numeric input by its data-name (the number box, not the slider).
+  const readNumber = (name) =>
+    Number(panel.querySelector('input[type=number][data-name=' + name + ']').value);
+
+  const L = readNumber('L');
+  const h = readNumber('h');
+  const levelCount = Math.max(2, Math.round(readNumber('levels')));
+  const corners = {
+    bottomLeft:  readNumber('Tbl'),
+    bottomRight: readNumber('Tbr'),
+    topLeft:     readNumber('Ttl'),
+    topRight:    readNumber('Ttr'),
+    offset:      readNumber('T0'),
+  };
+
+  const allInputs = [L, h, levelCount, ...Object.values(corners)];
+  if (!allInputs.every(Number.isFinite) || L <= 0 || h <= 0) {
+    errorBox.textContent = 'L and h must be positive numbers';
+    return;
+  }
+
+  // Sample the field on a regular grid.
+  const pointsAlong = 120;
+  const pointsAcross = 60;
+  const xValues = [];
+  const yValues = [];
+  for (let i = 0; i < pointsAlong; i++) {
+    xValues.push(L * i / (pointsAlong - 1));
+  }
+  for (let j = 0; j < pointsAcross; j++) {
+    yValues.push(-h / 2 + h * j / (pointsAcross - 1));
+  }
+
+  const fieldRows = [];            // fieldRows[j][i] is the value at (xValues[i], yValues[j])
+  const allFieldValues = [];
+  for (let j = 0; j < pointsAcross; j++) {
+    const row = [];
+    for (let i = 0; i < pointsAlong; i++) {
+      const value = cornerField(xValues[i], yValues[j], L, h, corners);
+      row.push(value);
+      allFieldValues.push(value);
+    }
+    fieldRows.push(row);
+  }
+
+  const { min, max } = minAndMax(allFieldValues);
+  const bandSize = (max - min) / levelCount || 1;
+  const textColor = currentTextColor();
+
+  const contourTrace = {
+    type: 'contour',
+    x: xValues,
+    y: yValues,
+    z: fieldRows,
+    colorscale: 'Viridis',
+    hoverinfo: 'x+y+z',
+    contours: { coloring: 'fill', start: min + bandSize / 2, end: max, size: bandSize },
+    line: { color: 'rgba(0,0,0,0.55)', width: 1 },
+    colorbar: {
+      title: { text: 'T' },
+      len: 0.9,
+      tickfont: { color: textColor },
+      titlefont: { color: textColor },
+    },
+  };
+
+  const outlineTrace = {
+    type: 'scatter',
+    mode: 'lines',
+    x: [0, L, L, 0, 0],
+    y: [-h / 2, -h / 2, h / 2, h / 2, -h / 2],
+    hoverinfo: 'skip',
+    showlegend: false,
+    line: { color: 'black', width: 2, dash: 'dash' },
+  };
+
+  const layout = {
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    margin: { l: 40, r: 10, t: 6, b: 30 },
+    font: { color: textColor },
+    xaxis: axisStyle(textColor, { title: 'x', range: [0, L] }),
+    yaxis: axisStyle(textColor, { title: 'y', range: [-h / 2, h / 2], scaleanchor: 'x' }),
+  };
+
+  Plotly.react('undeformedPlot', [contourTrace, outlineTrace], layout,
+               { responsive: true, displaylogo: false });
+}
+
+
+/* ========================================================================
+   BOTTOM PLOT: contours on the deformed (curvilinear) shape
+   Uses Plotly's "carpet" + "contourcarpet" traces, which handle curvilinear grids.
+   ======================================================================== */
+
+// ---- Hardcoded functions: edit these to change the shape and the field ----
+
+/** Centerline x-coordinate as a function of the parameter x. */
+function centerlineU(x) {
+  return x * Math.cos(0.15 * x);
+}
+
+/** Centerline y-coordinate as a function of the parameter x. */
+function centerlineV(x) {
+  return x * Math.sin(0.15 * x);
+}
+
+/** Field value at parameter x and perpendicular height y above the centerline. */
+function fieldS(x, y, h) {
+  return Math.cos(x) * Math.exp(-y * y) + 0.4 * y;
+}
+
+// ---- Grid resolution (points along the curve, points across its thickness) ----
+const POINTS_ALONG = 240;
+const POINTS_ACROSS = 40;
+
+/**
+ * Build the curvilinear grid. For each x along the centerline, step along the
+ * unit normal by y in [-h/2, h/2].
+ * 2D arrays are indexed [acrossIndex][alongIndex], which is the layout carpet traces expect.
+ */
+function buildCurvilinearGrid(xMin, xMax, h) {
+  const alongValues = [];     // parameter x of each column
+  const acrossValues = [];    // height y of each row
+  const gridX = [];           // physical x of each point
+  const gridY = [];           // physical y of each point
+  const fieldValues = [];     // s(x, y) at each point
+  const centerlineX = [];
+  const centerlineY = [];
+
+  for (let j = 0; j < POINTS_ACROSS; j++) {
+    acrossValues.push(-h / 2 + h * j / (POINTS_ACROSS - 1));
+    gridX.push([]);
+    gridY.push([]);
+    fieldValues.push([]);
+  }
+
+  const derivativeStep = (xMax - xMin) * 1e-6;   // for numerical derivatives
+
+  for (let i = 0; i < POINTS_ALONG; i++) {
+    const x = xMin + (xMax - xMin) * i / (POINTS_ALONG - 1);
+    alongValues.push(x);
+
+    // Tangent of the centerline by central differences
+    const tangentX = (centerlineU(x + derivativeStep) - centerlineU(x - derivativeStep)) / (2 * derivativeStep);
+    const tangentY = (centerlineV(x + derivativeStep) - centerlineV(x - derivativeStep)) / (2 * derivativeStep);
+    const tangentLength = Math.hypot(tangentX, tangentY) || 1;
+
+    // Unit normal = tangent rotated 90 degrees
+    const normalX = -tangentY / tangentLength;
+    const normalY = tangentX / tangentLength;
+
+    const centerX = centerlineU(x);
+    const centerY = centerlineV(x);
+    centerlineX.push(centerX);
+    centerlineY.push(centerY);
+
+    for (let j = 0; j < POINTS_ACROSS; j++) {
+      const y = acrossValues[j];
+      gridX[j].push(centerX + y * normalX);
+      gridY[j].push(centerY + y * normalY);
+      fieldValues[j].push(fieldS(x, y, h));
+    }
+  }
+
+  return { alongValues, acrossValues, gridX, gridY, fieldValues, centerlineX, centerlineY };
+}
+
+function drawDeformedPlot() {
+  const panel = document.getElementById('deformedPanel');
+  const errorBox = panel.querySelector('.error-message');
+  errorBox.textContent = '';
+
+  const readNumber = (name) => Number(panel.querySelector('[data-name=' + name + ']').value);
+  const xMin = readNumber('xMin');
+  const xMax = readNumber('xMax');
+  const h = readNumber('h');
+  const levelCount = Math.max(2, Math.round(readNumber('levels')));
+
+  if (![xMin, xMax, h, levelCount].every(Number.isFinite) || xMax <= xMin || h <= 0) {
+    errorBox.textContent = 'Check inputs: x max must exceed x min, and h must be positive';
+    return;
+  }
+
+  const grid = buildCurvilinearGrid(xMin, xMax, h);
+  const allFieldValues = grid.fieldValues.flat();
+  if (!allFieldValues.every(Number.isFinite)) {
+    errorBox.textContent = 'The functions produced non-finite values in this range';
+    return;
+  }
+
+  const { min, max } = minAndMax(allFieldValues);
+  const bandSize = (max - min) / levelCount || 1;
+  const textColor = currentTextColor();
+
+  // The carpet defines the deformed geometry: parameter (a, b) -> physical (x, y)
+  const carpetTrace = {
+    type: 'carpet',
+    carpet: 'deformed',
+    a: grid.alongValues,
+    b: grid.acrossValues,
+    x: grid.gridX,
+    y: grid.gridY,
+    aaxis: { showgrid: false, showline: false, showticklabels: 'none', startline: false, endline: false },
+    baxis: { showgrid: false, showline: false, showticklabels: 'none', startline: false, endline: false },
+  };
+
+  // The filled contours, drawn on that carpet
+  const contourTrace = {
+    type: 'contourcarpet',
+    carpet: 'deformed',
+    z: grid.fieldValues,
+    colorscale: 'Viridis',
+    autocontour: false,
+    contours: { coloring: 'fill', start: min + bandSize / 2, end: max, size: bandSize },
+    line: { color: 'rgba(0,0,0,0.55)', width: 1 },
+    colorbar: {
+      title: { text: 's' },
+      len: 0.9,
+      tickfont: { color: textColor },
+      titlefont: { color: textColor },
+    },
+  };
+
+  const centerlineTrace = {
+    type: 'scatter',
+    mode: 'lines',
+    name: 'Centerline',
+    x: grid.centerlineX,
+    y: grid.centerlineY,
+    hoverinfo: 'skip',
+    line: { color: 'black', width: 3, dash: 'dashdot' },
+  };
+
+  // Undeformed rectangle drawn in the original (x, y) coordinates
+  const undeformedOutlineTrace = {
+    type: 'scatter',
+    mode: 'lines',
+    name: 'Undeformed shape',
+    x: [xMin, xMax, xMax, xMin, xMin],
+    y: [-h / 2, -h / 2, h / 2, h / 2, -h / 2],
+    hoverinfo: 'skip',
+    line: { color: 'black', width: 3, dash: 'dash' },
+  };
+
+  const layout = {
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    showlegend: true,
+    legend: { x: 0, y: 1, bgcolor: 'rgba(255,255,255,0.75)', font: { color: 'black' } },
+    margin: { l: 10, r: 10, t: 6, b: 10 },
+    font: { color: textColor },
+    xaxis: axisStyle(textColor, { visible: false }),
+    yaxis: axisStyle(textColor, { visible: false, scaleanchor: 'x' }),
+  };
+
+  Plotly.react('deformedPlot',
+               [carpetTrace, contourTrace, centerlineTrace, undeformedOutlineTrace],
+               layout, { responsive: true, displaylogo: false });
+}
+
+
+/* ========================================================================
+   Wiring: redraw automatically when any input changes
+   ======================================================================== */
+
+let undeformedTimer;
+let deformedTimer;
+
+document.getElementById('undeformedPanel').addEventListener('input', (event) => {
+  // Keep each corner's number box and slider showing the same value
+  const changed = event.target;
+  const name = changed.dataset.name;
+  document.querySelectorAll('#undeformedPanel [data-name=' + name + ']').forEach((other) => {
+    if (other !== changed) other.value = changed.value;
+  });
+
+  clearTimeout(undeformedTimer);
+  undeformedTimer = setTimeout(drawUndeformedPlot, 60);      // short delay: sliders feel live
+});
+
+document.getElementById('deformedPanel').addEventListener('input', () => {
+  clearTimeout(deformedTimer);
+  deformedTimer = setTimeout(drawDeformedPlot, 150);
+});
+
+drawUndeformedPlot();
+drawDeformedPlot();
+</script>
+</body>
+</html>
