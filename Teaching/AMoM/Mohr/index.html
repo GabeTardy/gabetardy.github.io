@@ -1,531 +1,994 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Three-Panel Base</title>
-<style>
-  :root {
-    box-sizing: border-box;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    --bg: #f4f5f7; --panel: #ffffff; --border: #d9dce1; --text: #1c1f24;
-    --muted: #6b7280; --accent: #3b6df0; --accent-text: #ffffff; --canvas-bg: #eef0f4;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      color-scheme: dark;
-      --bg: #14161a; --panel: #1d2026; --border: #2e323a; --text: #e8eaed;
-      --muted: #9aa0aa; --accent: #6b93ff; --accent-text: #0e1116; --canvas-bg: #181b20;
-    }
-  }
-  :root[data-theme="dark"] {
-    color-scheme: dark;
-    --bg: #14161a; --panel: #1d2026; --border: #2e323a; --text: #e8eaed;
-    --muted: #9aa0aa; --accent: #6b93ff; --accent-text: #0e1116; --canvas-bg: #181b20;
-  }
-  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  .layout {
-    display: grid; grid-template-columns: 1fr 1fr 320px; gap: 12px;
-    height: 100vh; height: 100dvh; padding: 12px;
-  }
-  .panel {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    overflow: hidden; min-width: 0; min-height: 0; position: relative;
-  }
-  .canvas-panel { background: #eef0f4; } /* always light so the dark lines stay visible */
-  .canvas-panel .label { color: #5a606b; }
-  .canvas-panel canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
-  .canvas-panel canvas:active { cursor: grabbing; }
-  .chart-panel { padding: 12px; }
-  .chart-wrap { position: relative; width: 100%; height: 100%; }
-  .label {
-    position: absolute; top: 8px; left: 12px; font-size: 12px; color: var(--muted);
-    pointer-events: none;
-  }
-  .controls { padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
-  .controls h2 { margin: 0; font-size: 15px; font-weight: 600; }
-  .matrix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .matrix input {
-    width: 100%; padding: 10px 6px; font-size: 15px; text-align: center;
-    background: var(--bg); color: var(--text); border: 1px solid var(--border);
-    border-radius: 6px; font-variant-numeric: tabular-nums;
-  }
-  .matrix input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  button {
-    padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
-    background: var(--accent); color: var(--accent-text); border: 0; border-radius: 6px;
-  }
-  pre {
-    margin: 0; padding: 10px; font-size: 12px; background: var(--bg); color: var(--muted);
-    border: 1px solid var(--border); border-radius: 6px; overflow-x: auto;
-  }
-  @media (max-width: 800px) {
-    .layout { grid-template-columns: 1fr; grid-template-rows: 40vh 40vh auto; height: auto; }
-  }
-</style>
-</head>
-<body>
-<div class="layout">
-  <div class="panel chart-panel"><div class="chart-wrap"><canvas id="chartA"></canvas></div></div>
-  <div class="panel canvas-panel" id="panelB"><span class="label">Canvas B</span></div>
-  <div class="panel controls">
-    <h2>Matrix</h2>
-    <div class="matrix" id="matrixInputs"></div>
-    <button id="exampleBtn" type="button">example</button>
-    <pre id="readout"></pre>
-    <h2>Rotation</h2>
-    <pre id="rotReadout"></pre>
-  </div>
+<!DOCTYPE HTML>
+<html>
+  <head>
+    <title>3D Mohr's Circle and Principal Stresses</title>
+    <style>
+      /* Imported colors and fonts from my existing website (using solarized dark theme) */
+      @import url('https://fonts.googleapis.com/css2?family=Inconsolata:wght@200..900&display=swap');
+
+      :root{
+          --base03: #002b36;
+          --base02: #073642;
+          --base01: #586e75;
+          --base00: #657b83;
+          --base0: #839496;
+          --base1: #93a1a1;
+          --base2: #eee8d5;
+          --base3: #fdf6e3;
+          --yellow: #b58900;
+          --orange: #cb4b16;
+          --red: #dc322f;
+          --magenta: #d33682;
+          --violet: #6c71c4;
+          --blue: #268bd2;
+          --cyan: #2aa198;
+          --green: #859900;
+
+          --mohrcolor: var(--blue);
+          --elementcolor: var(--cyan);
+          --inputcolor: var(--green);
+      }
+
+      /* Kept layout options from initial AI version */
+      :root {
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+      * { 
+        box-sizing: border-box; 
+        font-family: 'Inconsolata', monospace;
+      }
+      body {
+        margin: 0;
+        background: var(--base03);
+        color: var(--base2);
+      }
+      .layout {
+        display: grid; grid-template-columns: 0.6fr 1.4fr; gap: 12px;
+        height: 100vh; height: 100dvh; padding: 12px;
+      }
+      .left-side{
+        display: grid; grid-template-rows: 1.3fr 1fr; gap: 12px;
+      }
+      .panel {
+        background: var(--base02); border-radius: 10px;
+        overflow: hidden; min-width: 0; min-height: 0; position: relative;
+      }
+
+      /* added labels */
+      .label{
+        display: inline-block; padding: 4px 8px; font-size: 1em; font-weight: 600;
+        border-radius: 6px 0 10px 0;
+        position: absolute; top: 0; left: 0;
+        margin: 0;
+      }
+
+      #mohr{
+        border: 2px solid var(--mohrcolor);
+      }
+
+      #mohr .label{
+        background: var(--mohrcolor); 
+      }
+
+      #element{
+        border: 2px solid var(--elementcolor);
+      }
+
+      #element .label{
+        background: var(--elementcolor); 
+      }
+
+      #inputs{
+        border: 2px solid var(--inputcolor);
+      }
+
+      #inputs .label{
+        background: var(--inputcolor); 
+      }
+      
+      .panel-content{
+        position: absolute;
+        top: 0.5em;
+        left: 0;
+        padding: 1em;
+      }
+
+      #input-stress-label {
+        font-size: 1.2em;
+      }
+
+      #element-canvas{
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%; 
+        height: 100%;
+      }
+
+      #element-canvas canvas { 
+        display: block; 
+        width: 100%; 
+        height: 100%; 
+        cursor: grab; 
+        touch-action: none; 
+      } /* kept from AI */
+
+      .matrix { 
+        display: grid; 
+        grid-template-columns: repeat(3, 1fr); 
+        gap: 0; 
+      }
+      .matrix input{
+        text-align: center;
+        border: 1px dashed var(--base01);
+        width: 100%;
+        font-size: 1em;
+        margin: 0;
+        background: none;
+        color: var(--base2)
+      }
+      .matrix-container {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 0;
+      }
+
+      .matrix-header{
+        padding-bottom: 1em;
+        padding-top: 1em;
+        font-weight: bold;
+      }
+
+      input:disabled{
+        background: var(--base03);
+        color: var(--base0);
+        cursor: not-allowed;
+      }
+
+      .canvas-panel canvas:active { cursor: grabbing; }
+      .chart-panel { padding: 12px; }
+      .chart-wrap { position: relative; width: 100%; height: 100%; }
+
+      .controls { padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+      .controls h2 { margin: 0; font-size: 15px; font-weight: 600; }
+      
+
+      button {
+        padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+        background: var(--base01); color: var(--base3); border: 0; border-radius: 6px;
+      }
+      
+      button:hover{
+        background: var(--base00);
+      }
+
+      button:active{
+        background: var(--base0);
+      }
+
+      #reset-button{
+        border: 2px solid var(--magenta);
+      }
+
+      #principal-button{
+        border: 2px solid var(--red);
+      }
+
+      #shear-button{
+        border: 2px solid var(--yellow);
+      }
+      
+      pre {
+        margin: 0; padding: 10px; font-size: 12px; background: var(--bg); color: var(--muted);
+        border: 1px solid var(--border); border-radius: 6px; overflow-x: auto;
+      }
+      /* not sure what the right way to do this is... probably i should convert into a tabbed layout in this case but idk*/
+      /* @media (max-width: 800px) {
+        .layout { grid-template-columns: 1fr; grid-template-rows: 1fr 2fr; height: auto; }
+      } */
+      #information-modal{
+        border-radius: 0;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        padding: 25%;
+      }
+
+      #information-modal::before{
+        content: "";
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: var(--base02);
+        opacity: 0.8;
+        z-index: -500;
+      }
+    </style>
+    <!-- Included MathJax to render equations -->
+    <script>
+      MathJax = {
+        tex: {inlineMath: {'[+]': [['$', '$']]}},
+      svg: {fontCache: 'global'}
+      };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-svg.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.1/math.min.js"></script>
+  </head>
+  <body>
+    <div class="layout">
+      <div class="left-side">
+        <div id="inputs" class="panel">
+          <div id="inputs-label" class="label">Inputs</div>
+          <div id="inputs-content" class="panel-content">
+            <div class="matrix-header">
+              Stress $\left[\sigma\right]$
+            </div>
+            <div class="matrix-container">
+              <div class="matrix-label">
+                $\left[\sigma\right] = \left[\phantom{\begin{bmatrix}\!\\\!\\\!\end{bmatrix}}\right.$    
+              </div>
+              <div class="matrix">
+                <input type="number" id="sigma_xx" value="100" step="1">
+                <input type="number" id="sigma_xy" value="30" step="1">
+                <input type="number" id="sigma_xz" value="20" step="1">
+                <input type="number" id="sigma_yx" value="30" step="1" disabled>
+                <input type="number" id="sigma_yy" value="50" step="1">
+                <input type="number" id="sigma_yz" value="-10" step="1">
+                <input type="number" id="sigma_zx" value="20" step="1" disabled>
+                <input type="number" id="sigma_zy" value="-10" step="1" disabled>
+                <input type="number" id="sigma_zz" value="-25" step="1">
+            </div>
+            <div class="matrix-label">
+              $\left.\phantom{\begin{bmatrix}\!\\\!\\\!\end{bmatrix}}\right]$    
+            </div>
+            </div>
+            <div class="matrix-header">
+              Transformation Matrix $\left[T\right]$
+            </div>
+            <div class="matrix-container">
+                <div class="matrix-label">
+                  $\left[T\right] = \left[\phantom{\begin{bmatrix}\!\\\!\\\!\end{bmatrix}}\right.$    
+                </div>
+                <div class="matrix">
+                  <input type="number" id="T_xx" value="100" step="1" disabled>
+                  <input type="number" id="T_xy" value="-30" step="1" disabled>
+                  <input type="number" id="T_xz" value="20" step="1" disabled>
+                  <input type="number" id="T_yx" value="30" step="1" disabled>
+                  <input type="number" id="T_yy" value="50" step="1" disabled>
+                  <input type="number" id="T_yz" value="-10" step="1" disabled>
+                  <input type="number" id="T_zx" value="20" step="1" disabled>
+                  <input type="number" id="T_zy" value="-10" step="1" disabled>
+                  <input type="number" id="T_zz" value="-25" step="1" disabled>
+              </div>
+              <div class="matrix-label">
+                $\left.\phantom{\begin{bmatrix}\!\\\!\\\!\end{bmatrix}}\right]$    
+              </div>
+            </div>
+            <div class="matrix-header">
+              Transformed Stresses $\left[\sigma'\right] = \left[T\right]^T \left[\sigma\right] \left[T\right]$
+            </div>
+            <div class="matrix-container">
+                <div class="matrix-label">
+                  $\left[\sigma'\right] = \left[\phantom{\begin{bmatrix}\!\\\!\\\!\end{bmatrix}}\right.$    
+                </div>
+                <div class="matrix">
+                  <input type="number" id="sigmap_xx" value="100" step="1" disabled>
+                  <input type="number" id="sigmap_xy" value="30" step="1" disabled>
+                  <input type="number" id="sigmap_xz" value="20" step="1" disabled>
+                  <input type="number" id="sigmap_yx" value="30" step="1" disabled>
+                  <input type="number" id="sigmap_yy" value="50" step="1" disabled>
+                  <input type="number" id="sigmap_yz" value="-10" step="1" disabled>
+                  <input type="number" id="sigmap_zx" value="20" step="1" disabled>
+                  <input type="number" id="sigmap_zy" value="-10" step="1" disabled>
+                  <input type="number" id="sigmap_zz" value="-25" step="1" disabled>
+              </div>
+              <div class="matrix-label">
+                $\left.\phantom{\begin{bmatrix}\!\\\!\\\!\end{bmatrix}}\right]$    
+              </div>
+            </div>
+            <div class="controls">
+              <button id="reset-button">Jump to Default Orientation</button>
+              <button id="principal-button">Jump to Principal Orientation</button>
+              <button id="shear-button">Jump to Max. Shear Orientation</button>
+            </div>
+          </div>
+        </div>
+        <div id="mohr" class="panel">
+          <div id="mohr-label" class="label">3D Mohr's Circle</div>
+          <canvas id="mohr-canvas"></canvas>
+        </div>
+      </div>
+
+      <div id="element" class="panel">
+        <div id="element-label" class="label">Element</div>
+        <div id="element-canvas"></div>
+      </div>
+    </div>
+    <div id="information-modal" align="center">
+      <div id="explanation">
+        This interactive demonstration shows the relationship between the 3D stress element and the 3D Mohr's circle, as well as the principal stress state. Drag the stress element to rotate it. You may input a custom stress state in the inputs section. <br><br>
+
+        Made by Gabe Tardy for CIEG 612. <br><br>
+        <button id="ok" onclick="document.getElementById('information-modal').style.display = 'none';">OK</button>
+      </div>
+    </div>
 </div>
+  </body>
+  <script type="text/javascript">
+    var chart;
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.1/math.min.js"></script>
-<script>
-// ---- Matrix state: a plain 3x3 JS array, updated on every valid numeric input ----
-const matrix = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-window.matrix = matrix;
+    /* --- Quick Solarized Color Palette Helper --- */
+    var solarized = {
+          base03: "#002b36",
+          base02: "#073642",
+          base01: "#586e75",
+          base00: "#657b83",
+          base0: "#839496",
+          base1: "#93a1a1",
+          base2: "#eee8d5",
+          base3: "#fdf6e3",
+          yellow: "#b58900",
+          orange: "#cb4b16",
+          red: "#dc322f",
+          magenta: "#d33682",
+          violet: "#6c71c4",
+          blue: "#268bd2",
+          cyan: "#2aa198",
+          green: "#859900",
+          hex: {
+            base03: 0x002b36,
+            base02: 0x073642,
+            base01: 0x586e75,
+            base00: 0x657b83,
+            base0: 0x839496,
+            base1: 0x93a1a1,
+            base2: 0xeee8d5,
+            base3: 0xfdf6e3,
+            yellow: 0xb58900,
+            orange: 0xcb4b16,
+            red: 0xdc322f,
+            magenta: 0xd33682,
+            violet: 0x6c71c4,
+            blue: 0x268bd2,
+            cyan: 0x2aa198,
+            green: 0x859900
+          }
+    };
+    /* --- Section 1 - Define matrices/matrix updaters --- */
+    // Initial matrices
+    var stressMatrix = [
+      [100, -30, 20],
+      [-30, 50, -10],
+      [20, -10, -25]
+    ];
 
-// Reference value: an arrow's length is |matrix value| / REFERENCE_VALUE.
-const REFERENCE_VALUE = 1;
+    // Initial principal stresses (prior to calculating them)
+    var principalStresses = [0, 0, 0];
 
-// Distance from the origin at which the primed axis labels (x', y', z') are always placed.
-const ROT_LEN = 2.5;
+    var principalStressDirections = [[], [], []];
 
-// Rotation of the 3D view's coordinate system, kept up to date every frame.
-// Columns are the cube's local x, y, z axes expressed in world (screen-fixed) coordinates,
-// so rotationMatrix * localVector = worldVector.
-const rotationMatrix = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-window.rotationMatrix = rotationMatrix;
+    // Initial state of principal rotation matrix
+    var principalRotationMatrix = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1]
+    ];
 
-// Internal copy of the user matrix (temporary: for now it just mirrors the input).
-// The 3D view reads from this copy, so it can later be transformed independently.
-const matrixCopy = matrix.map(row => row.slice());
-window.matrixCopy = matrixCopy;
-function syncMatrixCopy() {
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) matrixCopy[r][c] = matrix[r][c];
-}
+    // Resulting initial principal quaternion
+    var principalQuaternion = new THREE.Quaternion();
 
-const readout = document.getElementById("readout");
-function renderReadout() {
-  readout.textContent = "matrix = [\n" + matrix.map(r => "  [" + r.join(", ") + "]").join(",\n") + "\n]";
-}
+    // Initial transformation matrix
+    var transformationMatrix = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1]
+    ];
 
-const grid = document.getElementById("matrixInputs");
-for (let r = 0; r < 3; r++) {
-  for (let c = 0; c < 3; c++) {
-    const input = document.createElement("input");
-    input.type = "number";
-    input.step = "any";
-    input.value = matrix[r][c];
-    input.setAttribute("aria-label", `Row ${r + 1}, column ${c + 1}`);
-    input.addEventListener("input", () => {
-      const v = parseFloat(input.value);
-      if (Number.isFinite(v)) {
-        matrix[r][c] = v;
-        syncMatrixCopy();
-        renderReadout();
+    // Transformed stress
+    var transformedStressMatrix = function(){
+      return math.multiply(math.transpose(transformationMatrix), math.multiply(stressMatrix, transformationMatrix));
+    }
+
+    function calculatePrincipalStresses(){
+      // Calculate eigenvalues and eigenvectors of the stress matrix (principals)
+      var eig = math.eigs(stressMatrix);
+
+      // Determine order for values in output- the reason the AI did this was because the initial sort order is by descending absolute value but we want descending value:
+      var eigOrder = [0, 1, 2].sort((a, b) => eig.values[b] - eig.values[a]);
+
+      // Therefore use the sorted order to reorder the eigenvalues and eigenvectors:
+      principalStresses = eigOrder.map(k => eig.values[k]);
+
+      // Assemble the directions and the matrix
+      for(var i = 0; i < 3; i++){
+        principalStressDirections[i] = new THREE.Vector3().fromArray(eig.eigenvectors[eigOrder[i]].vector).normalize();
+        
+        for(var j = 0; j < 3; j++){
+          principalRotationMatrix[i][j] = eig.eigenvectors[i].vector[j];
+        }
+      }
+      
+      // Ensure the third principal stress direction is orthogonal to the first two
+      principalStressDirections[2].crossVectors(principalStressDirections[0], principalStressDirections[1]).normalize();
+
+      const m = new THREE.Matrix4().makeBasis(...principalStressDirections); 
+      principalQuaternion = new THREE.Quaternion().setFromRotationMatrix(m);
+    }
+    calculatePrincipalStresses();
+
+    // location of maximum shear orientation w.r.t. principal orientation
+    const shearOrientation = new THREE.Quaternion(0, -Math.sin(Math.PI/4/2), 0, Math.cos(Math.PI/4/2)).normalize();
+
+    // Function to update the stress matrix based on user input
+    function updateStressMatrix() {
+      // Update matrix based on valid inputs
+      stressMatrix[0][0] = parseFloat(document.getElementById('sigma_xx').value);
+      stressMatrix[0][1] = parseFloat(document.getElementById('sigma_xy').value);
+      stressMatrix[0][2] = parseFloat(document.getElementById('sigma_xz').value);
+      stressMatrix[1][1] = parseFloat(document.getElementById('sigma_yy').value);
+      stressMatrix[1][2] = parseFloat(document.getElementById('sigma_yz').value);
+      stressMatrix[2][2] = parseFloat(document.getElementById('sigma_zz').value);
+
+      // Ensure diagonal symmetry
+      for(var i = 0; i < 3; i++){
+        for(var j = 0; j < 3; j++){
+          if(i !== j){
+            stressMatrix[j][i] = stressMatrix[i][j];
+          }
+        }
+      }
+
+      // Back-propagate symmetric values to matrix
+      document.getElementById('sigma_yx').value = stressMatrix[0][1];
+      document.getElementById('sigma_zx').value = stressMatrix[2][0];
+      document.getElementById('sigma_zy').value = stressMatrix[2][1];
+
+      updateTransformedStressMatrix();
+
+      calculatePrincipalStresses();
+    }
+
+    // Function to update the transformation matrix
+    function updateTransformationMatrix(){
+      document.getElementById('T_xx').value = transformationMatrix[0][0].toFixed(2);
+      document.getElementById('T_xy').value = transformationMatrix[0][1].toFixed(2);
+      document.getElementById('T_xz').value = transformationMatrix[0][2].toFixed(2);
+      document.getElementById('T_yx').value = transformationMatrix[1][0].toFixed(2);
+      document.getElementById('T_yy').value = transformationMatrix[1][1].toFixed(2);
+      document.getElementById('T_yz').value = transformationMatrix[1][2].toFixed(2);
+      document.getElementById('T_zx').value = transformationMatrix[2][0].toFixed(2);
+      document.getElementById('T_zy').value = transformationMatrix[2][1].toFixed(2);
+      document.getElementById('T_zz').value = transformationMatrix[2][2].toFixed(2);
+    }
+    updateTransformationMatrix();
+
+    // Function to update the transformed stress matrix
+    function updateTransformedStressMatrix() {
+      var transformed = transformedStressMatrix();
+      document.getElementById('sigmap_xx').value = transformed[0][0].toFixed(2);
+      document.getElementById('sigmap_xy').value = transformed[0][1].toFixed(2);
+      document.getElementById('sigmap_xz').value = transformed[0][2].toFixed(2);
+      document.getElementById('sigmap_yx').value = transformed[1][0].toFixed(2);
+      document.getElementById('sigmap_yy').value = transformed[1][1].toFixed(2);
+      document.getElementById('sigmap_yz').value = transformed[1][2].toFixed(2);
+      document.getElementById('sigmap_zx').value = transformed[2][0].toFixed(2);
+      document.getElementById('sigmap_zy').value = transformed[2][1].toFixed(2);
+      document.getElementById('sigmap_zz').value = transformed[2][2].toFixed(2);
+    
+      if(chart){
+        updateChart();
+      }
+    }
+    updateTransformedStressMatrix();
+
+    // Update internal matrices based on input
+    window.addEventListener('input', function(event) {
+      if (event.target.id.startsWith('sigma_')) {
+        updateStressMatrix();
       }
     });
-    grid.appendChild(input);
-  }
-}
-renderReadout();
 
-document.getElementById("exampleBtn").addEventListener("click", () => {
-  // No functionality yet.
-});
+    /* --- Section 2 - Define Stress Element --- */
+    var maximumStress = function(){
+      return Math.max(...principalStresses)
+    };
+    var stressElementCanvas = document.getElementById('element-canvas');
 
-// ---- Three.js helpers ----
-// Lines are plain 1px WebGL lines (unit segment along +y, positioned/scaled by setLine).
-const Y_AXIS = new THREE.Vector3(0, 1, 0);
-const ZERO = new THREE.Vector3();
-const _d = new THREE.Vector3();
+    const Y_AXIS = new THREE.Vector3(0, 1, 0);
+    const ZERO = new THREE.Vector3();
+    const _d = new THREE.Vector3();
 
-const _lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]);
-function makeLine(color) {
-  return new THREE.Line(_lineGeo, new THREE.LineBasicMaterial({ color }));
-}
-function setLine(line, from, to) {
-  _d.subVectors(to, from);
-  const len = _d.length();
-  line.visible = len > 1e-6;
-  if (!line.visible) return;
-  line.position.copy(from);
-  line.quaternion.setFromUnitVectors(Y_AXIS, _d.divideScalar(len));
-  line.scale.set(1, len, 1);
-}
-
-// Text sprite; call sprite.userData.setText(str) to change its text.
-function makeLabel(text, color) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128; canvas.height = 64;
-  const tex = new THREE.CanvasTexture(canvas);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  sprite.scale.set(0.5, 0.25, 1);
-  sprite.renderOrder = 10;
-  let current = null;
-  sprite.userData.setText = t => {
-    if (t === current) return;
-    current = t;
-    const g = canvas.getContext("2d");
-    g.clearRect(0, 0, 128, 64);
-    g.fillStyle = color;
-    g.font = "bold 36px system-ui, sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(t, 64, 32);
-    tex.needsUpdate = true;
-  };
-  sprite.userData.setText(text);
-  return sprite;
-}
-const fmt = v => String(Number(v.toFixed(2)));
-
-// ---- Three.js panel (Canvas B) ----
-function makeView(container) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  container.appendChild(renderer.domElement);
-
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
-  camera.position.set(2.5, 2, 3.5);
-  camera.lookAt(0, 0, 0);
-
-  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-  const dir = new THREE.DirectionalLight(0xffffff, 0.8);
-  dir.position.set(3, 4, 5);
-  scene.add(dir);
-
-  const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
-
-  // Everything inside this group (cube, edges, arrows) rotates when the user drags.
-  const group = new THREE.Group();
-  scene.add(group);
-
-  // Semitransparent faces, color-coded by direction: x red, y green, z blue.
-  // BoxGeometry material order: +x, -x, +y, -y, +z, -z
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  const faceMaterials = [0xe53935, 0xe53935, 0x43a047, 0x43a047, 0x1e88e5, 0x1e88e5].map(c =>
-    new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.3, depthWrite: false })
-  );
-  const cubeMesh = new THREE.Mesh(boxGeo, faceMaterials);
-  group.add(cubeMesh);
-
-  // Opaque cube edges (12 thin bars)
-  for (let a = 0; a < 3; a++) {
-    const b = (a + 1) % 3, c = (a + 2) % 3;
-    for (const sb of [-0.5, 0.5]) for (const sc of [-0.5, 0.5]) {
-      const p0 = new THREE.Vector3(), p1 = new THREE.Vector3();
-      p0.setComponent(a, -0.5); p0.setComponent(b, sb); p0.setComponent(c, sc);
-      p1.copy(p0).setComponent(a, 0.5);
-      const bar = makeLine(0x2a2e35);
-      setLine(bar, p0, p1);
-      group.add(bar);
+    const _lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]);
+    function makeLine(color) {
+      return new THREE.Line(_lineGeo, new THREE.LineBasicMaterial({ color }));
     }
-  }
-
-  // Stationary axes x, y, z (black, never rotate)
-  const FIXED_LEN = 2.0, LABEL_CLEAR = 0.3, LABEL_GAP = 0.15;
-  const names = ["x", "y", "z"], primes = ["x\u2032", "y\u2032", "z\u2032"];
-  for (let j = 0; j < 3; j++) {
-    const bar = makeLine(0x000000);
-    setLine(bar, ZERO, AXES[j].clone().multiplyScalar(FIXED_LEN));
-    scene.add(bar);
-    const label = makeLabel(names[j], "#000000");
-    label.renderOrder = 5; // axis labels draw below the value labels (10)
-    label.position.copy(AXES[j]).multiplyScalar(FIXED_LEN + LABEL_GAP);
-    scene.add(label);
-  }
-
-  // Rotating axes x', y', z' (black), placed each frame from rotationMatrix columns
-  const rotBars = [], rotLabels = [];
-  for (let j = 0; j < 3; j++) {
-    const bar = makeLine(0x000000);
-    scene.add(bar); rotBars.push(bar);
-    const label = makeLabel(primes[j], "#000000");
-    label.renderOrder = 5; // axis labels draw below the value labels (10)
-    scene.add(label); rotLabels.push(label);
-  }
-  const _tip = new THREE.Vector3();
-  function updateRotatingAxes() {
-    for (let j = 0; j < 3; j++) {
-      _tip.set(rotationMatrix[0][j], rotationMatrix[1][j], rotationMatrix[2][j]);
-      // Each primed axis starts just past the label of the normal-stress arrow on its +face
-      // (that arrow ends at 0.5 + |matrixCopy[j][j]| / REFERENCE_VALUE, its label just beyond).
-      const start = 0.5 + Math.abs(matrixCopy[j][j]) / REFERENCE_VALUE + LABEL_CLEAR;
-      const end = ROT_LEN - LABEL_GAP; // line stops just short of the label
-      if (end > start) setLine(rotBars[j], _tip.clone().multiplyScalar(start), _tip.clone().multiplyScalar(end));
-      else rotBars[j].visible = false;       // no room left between the stress label and the axis label
-      rotLabels[j].position.copy(_tip).multiplyScalar(ROT_LEN); // label always ROT_LEN from the origin
+    function setLine(line, from, to) {
+      _d.subVectors(to, from);
+      const len = _d.length();
+      line.visible = len > 1e-6;
+      if (!line.visible) return;
+      line.position.copy(from);
+      line.quaternion.setFromUnitVectors(Y_AXIS, _d.divideScalar(len));
+      line.scale.set(1, len, 1);
     }
-  }
 
-  // Three arrows per face. Face normal axis i (row), arrow direction axis j (column):
-  // length = |matrixCopy[i][j]| / REFERENCE_VALUE. On negative faces the arrow
-  // direction is flipped (traction convention); negative values also flip it.
-  // Negative values: the arrow's tip ends on the face center (tail away from the face),
-  // so arrows never point into the cube, and the label sits at the tail.
-  const ARROW_HEX = [0xb71c1c, 0x1b5e20, 0x0d47a1];
-  const ARROW_CSS = ["#b71c1c", "#1b5e20", "#0d47a1"];
-  const coneGeo = new THREE.ConeGeometry(1, 1, 16);
-  coneGeo.translate(0, 0.5, 0);
-  const arrows = [];
-  for (let i = 0; i < 3; i++) {
-    for (const sign of [1, -1]) {
+    // Text sprite; call sprite.userData.setText(str) to change its text.
+    function makeLabel(text, color, backgroundColor) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 128; canvas.height = 64;
+      const tex = new THREE.CanvasTexture(canvas);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+      sprite.scale.set(0.5, 0.25, 1);
+      sprite.renderOrder = 10;
+      let current = null;
+      sprite.userData.setText = t => {
+        if (t === current) return;
+        current = t;
+        const g = canvas.getContext("2d");
+        if (backgroundColor){
+          g.fillStyle = backgroundColor;
+          g.fillRect(0, 0, 128, 64);
+        }else{
+          g.clearRect(0, 0, 128, 64);
+        }
+        
+        g.font = "bold 30px Inconsolata, system-ui, sans-serif";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+
+        g.strokeStyle = solarized.base02;
+        g.lineWidth = 5;
+        g.strokeText(t, 64, 32);
+
+        g.fillStyle = color;
+        g.fillText(t, 64, 32);
+        tex.needsUpdate = true;
+      };
+      sprite.userData.setText(text);
+      return sprite;
+    }
+    const fmt = v => String(Number(v.toFixed(2)));
+    
+    function makeView(container) {
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+      camera.position.set(2.5, 2, 3.5);
+      camera.lookAt(0, 0.5, 0);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+      const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+      dir.position.set(3, 4, 5);
+      scene.add(dir);
+
+      const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+
+      // Everything inside this group (cube, edges, arrows) rotates when the user drags.
+      const group = new THREE.Group();
+      scene.add(group);
+
+      // Semitransparent faces, color-coded by direction: x red, y green, z blue.
+      // BoxGeometry material order: +x, -x, +y, -y, +z, -z
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      const faceMaterials = [solarized.hex.red, solarized.hex.red, solarized.hex.green, solarized.hex.green, solarized.hex.blue, solarized.hex.blue].map(c =>
+        new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.3, depthWrite: false })
+      );
+      group.add(new THREE.Mesh(boxGeo, faceMaterials));
+
+      // Opaque cube edges (12 thin bars)
+      for (let a = 0; a < 3; a++) {
+        const b = (a + 1) % 3, c = (a + 2) % 3;
+        for (const sb of [-0.5, 0.5]) for (const sc of [-0.5, 0.5]) {
+          const p0 = new THREE.Vector3(), p1 = new THREE.Vector3();
+          p0.setComponent(a, -0.5); p0.setComponent(b, sb); p0.setComponent(c, sc);
+          p1.copy(p0).setComponent(a, 0.5);
+          const bar = makeLine(0xffffff);
+          setLine(bar, p0, p1);
+          group.add(bar);
+        }
+      }
+
+      // Stationary axes x, y, z (black, never rotate)
+      const FIXED_LEN = 2.0, ROT_LEN = 1.75, LABEL_CLEAR = 0.3, LABEL_GAP = 0.15;
+
+      const names = ["x", "y", "z"], primes = ["x\u2032", "y\u2032", "z\u2032"];
       for (let j = 0; j < 3; j++) {
-        const root = new THREE.Group();
-        root.position.copy(AXES[i]).multiplyScalar(0.5 * sign); // face center
-        const shaft = makeLine(ARROW_HEX[j]);
-        const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: ARROW_HEX[j] }));
-        const label = makeLabel("", ARROW_CSS[j]);
-        root.add(shaft, cone, label);
-        group.add(root);
-        shaft.material.transparent = true; cone.material.transparent = true; // so they can fade
-        arrows.push({ root, shaft, cone, label, i, j, sign });
+        const bar = makeLine(0xffffff);
+        setLine(bar, ZERO, AXES[j].clone().multiplyScalar(FIXED_LEN));
+        scene.add(bar);
+        const label = makeLabel(names[j], "#ffffff");
+        label.position.copy(AXES[j]).multiplyScalar(FIXED_LEN + LABEL_GAP);
+        label.renderOrder = 5;
+        scene.add(label);
       }
-    }
-  }
-  function updateArrows() {
-    for (const { root, shaft, cone, label, i, j, sign } of arrows) {
-      const value = matrixCopy[i][j];
-      const length = Math.abs(value) / REFERENCE_VALUE;
-      const dirSign = (value < 0 ? -1 : 1) * sign;
-      root.position.copy(AXES[i]).multiplyScalar(0.5 * sign);                 // face center
-      if (value < 0) root.position.addScaledVector(AXES[j], sign * length);   // tail away, tip on the face
-      root.quaternion.setFromUnitVectors(Y_AXIS, AXES[j].clone().multiplyScalar(dirSign));
-      label.userData.setText(fmt(value));
-      if (length < 1e-6) {
-        shaft.visible = false; cone.visible = false;
-        label.position.set(0, 0.14, 0);
-        continue;
+
+      // Rotating axes x', y', z' (black), placed each frame from transformationMatrix columns
+      const rotBars = [], rotLabels = [];
+      for (let j = 0; j < 3; j++) {
+        const bar = makeLine(0xffffff);
+        scene.add(bar); rotBars.push(bar);
+        const label = makeLabel(primes[j], "#ffffff");
+        label.renderOrder = 5;
+        scene.add(label); rotLabels.push(label);
       }
-      const headLen = Math.min(0.12, length * 0.4);
-      const headW = Math.min(0.05, length * 0.25);
-      shaft.visible = true; cone.visible = true;
-      shaft.scale.set(1, Math.max(length - headLen, 1e-4), 1);
-      cone.position.y = length - headLen;
-      cone.scale.set(headW, headLen, headW);
-      label.position.set(0, value < 0 ? -0.14 : length + 0.14, 0); // label at the end away from the face
+      const _tip = new THREE.Vector3();
+      function updateRotatingAxes() {
+        for (let j = 0; j < 3; j++) {
+          _tip.set(transformationMatrix[0][j], transformationMatrix[1][j], transformationMatrix[2][j]);
+
+          const start = 0.5 + Math.abs(transformedStressMatrix()[j][j]) / maximumStress() + LABEL_CLEAR;
+          const end = ROT_LEN - LABEL_GAP; // line stops just short of the label
+          if (end > start) setLine(rotBars[j], _tip.clone().multiplyScalar(start), _tip.clone().multiplyScalar(end));
+          else rotBars[j].visible = false;       // no room left between the stress label and the axis label
+          rotLabels[j].position.copy(_tip).multiplyScalar(ROT_LEN); // label always ROT_LEN from the origin
+
+
+        }
+      }
+
+      // Three arrows per face. Face normal axis i (row), arrow direction axis j (column):
+      // length = |stressMatrix[i][j]| / REFERENCE_VALUE. On negative faces the arrow
+      // direction is flipped (traction convention); negative values also flip it.
+      const ARROW_HEX = [solarized.hex.red, solarized.hex.green, solarized.hex.blue];
+      const ARROW_CSS = [solarized.red, solarized.green, solarized.blue];
+      const coneGeo = new THREE.ConeGeometry(1, 1, 16);
+      coneGeo.translate(0, 0.5, 0);
+      const arrows = [];
+      for (let i = 0; i < 3; i++) {
+        for (const sign of [1, -1]) {
+          for (let j = 0; j < 3; j++) {
+            const root = new THREE.Group();
+            root.position.copy(AXES[i]).multiplyScalar(0.5 * sign); // face center
+            const shaft = makeLine(ARROW_HEX[j]);
+            const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: ARROW_HEX[j] }));
+            const label = makeLabel("", ARROW_CSS[j]);
+            root.add(shaft, cone, label);
+            group.add(root);
+            shaft.material.transparent = true; cone.material.transparent = true; // so they can fade
+            arrows.push({ root, shaft, cone, label, i, j, sign });
+          }
+        }
+      }
+      function updateArrows() {
+        for (const { root, shaft, cone, label, i, j, sign } of arrows) {
+          const value = transformedStressMatrix()[i][j];
+          const length = Math.abs(value) / maximumStress();
+          const dirSign = (value < 0 ? -1 : 1) * sign;
+          root.position.copy(AXES[i]).multiplyScalar(0.5 * sign);                 // face center
+          if (value < 0) root.position.addScaledVector(AXES[j], sign * length);   // tail away, tip on the face
+          root.quaternion.setFromUnitVectors(Y_AXIS, AXES[j].clone().multiplyScalar(dirSign));
+          label.userData.setText(fmt(value));
+          if (length < 1e-6) {
+            shaft.visible = false; cone.visible = false;
+            label.position.set(0, 0.14, 0);
+            continue;
+          }
+          const headLen = Math.min(0.12, length * 0.4);
+          const headW = Math.min(0.05, length * 0.25);
+          shaft.visible = true; cone.visible = true;
+          shaft.scale.set(1, Math.max(length - headLen, 1e-4), 1);
+          cone.position.y = length - headLen;
+          cone.scale.set(headW, headLen, headW);
+          label.position.set(0, value < 0 ? -0.14 : length + 0.14, 0); // label at the end away from the face
+        }
+      }
+
+      // transformationMatrix[r][c] from the group's orientation (columns = local axes in world coords)
+      const _m4 = new THREE.Matrix4();
+      function updatetransformationMatrix() {
+        _m4.makeRotationFromQuaternion(group.quaternion);
+        
+        const e = _m4.elements; // column-major
+
+        for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) transformationMatrix[r][c] = e[c * 4 + r];
+        updateTransformationMatrix();
+        updateTransformedStressMatrix();
+      }
+
+      // Fade an arrow's label when its face points away from the camera (face-based, not label-based).
+      // A face is visible when its outward normal has a positive component toward the camera.
+      const LABEL_FADED = 0.2, ARROW_FADED = 0.2;
+      const _n = new THREE.Vector3(), _toCam = new THREE.Vector3();
+      function updateLabelFade() {
+        for (const { shaft, cone, label, i, sign } of arrows) {
+          _n.copy(AXES[i]).multiplyScalar(sign).applyQuaternion(group.quaternion); // world-space normal
+          _toCam.copy(camera.position).addScaledVector(_n, -0.5);                 // face center -> camera
+          const target = _n.dot(_toCam) > 0 ? 1 : LABEL_FADED;
+          label.material.opacity += (target - label.material.opacity) * 0.25;
+          const aTarget = target === 1 ? 1 : ARROW_FADED;
+          shaft.material.opacity += (aTarget - shaft.material.opacity) * 0.25;
+          cone.material.opacity += (aTarget - cone.material.opacity) * 0.25;   // eased fade
+
+        }
+      }
+
+      // ---- Smoothed rotation animation ----
+      // animateRotationTo(targetQuaternion, durationMs, easing): slerps the group's quaternion
+      // from its current value to the target. `easing` maps linear progress 0..1 to eased 0..1.
+      // Returns a Promise: true when finished, false if interrupted (new animation or user drag).
+      const easeInOutCubic = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      let anim = null;
+      function animateRotationTo(target, duration = 1000, easing = easeInOutCubic) {
+        if (anim) anim.resolve(false);
+        const from = group.quaternion.clone();
+        const to = target.clone().normalize();
+        return new Promise(resolve => {
+          anim = { from, to, duration, easing, start: performance.now(), resolve };
+        });
+      }
+      function stepAnimation() {
+        if (!anim) return;
+        const t = anim.duration > 0 ? Math.min((performance.now() - anim.start) / anim.duration, 1) : 1;
+        group.quaternion.copy(anim.from).slerp(anim.to, anim.easing(t));
+        if (t >= 1) { const done = anim; anim = null; done.resolve(true); }
+      }
+
+      function update() {
+        stepAnimation();
+        updatetransformationMatrix();
+        updateRotatingAxes();
+        updateArrows();
+        updateLabelFade();
+      }
+
+      const ANIMATION_TIME = 250;
+
+      // this is the easy one
+      function setDefaultOrientation(){
+        //group.quaternion.identity();
+        animateRotationTo(new THREE.Quaternion().identity(), ANIMATION_TIME, easeInOutCubic);
+        update();
+      }
+
+      // this is the hard one
+      function setPrincipalOrientation(){
+        //group.quaternion.copy(principalQuaternion);
+        animateRotationTo(principalQuaternion, ANIMATION_TIME, easeInOutCubic);
+        update();
+      }
+
+      // this is the hardest one
+      function setPrincipalShearOrientation(){
+        //group.quaternion.copy(principalQuaternion);
+        animateRotationTo(new THREE.Quaternion().multiplyQuaternions(principalQuaternion, shearOrientation), ANIMATION_TIME, easeInOutCubic);
+        update();
+      }
+
+      // Mouse / touch drag rotation
+      let dragging = false, lastX = 0, lastY = 0;
+      const el = renderer.domElement;
+      el.addEventListener("pointerdown", e => {
+        dragging = true; lastX = e.clientX; lastY = e.clientY;
+        el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener("pointermove", e => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        lastX = e.clientX; lastY = e.clientY;
+
+        if (anim) { anim.resolve(false); anim = null; } // dragging interrupts any animation
+
+        // Rotate around world axes so dragging always feels consistent
+        const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * 0.01);
+        const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy * 0.01);
+        group.quaternion.premultiply(qy).premultiply(qx);
+      });
+      const stop = () => { dragging = false; };
+      el.addEventListener("pointerup", stop);
+      el.addEventListener("pointercancel", stop);
+
+      function resize() {
+        const w = container.clientWidth, h = container.clientHeight;
+        if (!w || !h) return;
+        renderer.setSize(w, h);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+      new ResizeObserver(resize).observe(container);
+      resize();
+
+      return { renderer, scene, camera, update, setDefaultOrientation, setPrincipalOrientation, setPrincipalShearOrientation };
     }
-  }
 
-  // rotationMatrix[r][c] from the group's orientation (columns = local axes in world coords)
-  const _m4 = new THREE.Matrix4();
-  function updateRotationMatrix() {
-    _m4.makeRotationFromQuaternion(group.quaternion);
-    const e = _m4.elements; // column-major
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) rotationMatrix[r][c] = e[c * 4 + r];
-  }
+    const viewB = makeView(stressElementCanvas);
 
-  // Fade an arrow's label when its face points away from the camera (face-based, not label-based).
-  // A face is visible when its outward normal has a positive component toward the camera.
-  const LABEL_FADED = 0.2, ARROW_FADED = 0.3;
-  const _n = new THREE.Vector3(), _toCam = new THREE.Vector3();
-  function updateLabelFade() {
-    for (const { shaft, cone, label, i, sign } of arrows) {
-      _n.copy(AXES[i]).multiplyScalar(sign).applyQuaternion(group.quaternion); // world-space normal
-      _toCam.copy(camera.position).addScaledVector(_n, -0.5);                 // face center -> camera
-      const target = _n.dot(_toCam) > 0 ? 1 : LABEL_FADED;
-      label.material.opacity += (target - label.material.opacity) * 0.25;
-      const aTarget = target === 1 ? 1 : ARROW_FADED;
-      shaft.material.opacity += (aTarget - shaft.material.opacity) * 0.25;
-      cone.material.opacity += (aTarget - cone.material.opacity) * 0.25;   // eased fade
+    function animate() {
+      requestAnimationFrame(animate);
+      viewB.update(); // reads stressMatrix and updates transformationMatrix every frame
+      viewB.renderer.render(viewB.scene, viewB.camera);
     }
-  }
+    animate();
 
-  // ---- Smoothed rotation animation ----
-  // animateRotationTo(targetQuaternion, durationMs, easing): slerps the group's quaternion
-  // from its current value to the target. `easing` maps linear progress 0..1 to eased 0..1.
-  // Returns a Promise: true when finished, false if interrupted (new animation or user drag).
-  const easeInOutCubic = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  let anim = null;
-  function animateRotationTo(target, duration = 1000, easing = easeInOutCubic) {
-    if (anim) anim.resolve(false);
-    const from = group.quaternion.clone();
-    const to = target.clone().normalize();
-    return new Promise(resolve => {
-      anim = { from, to, duration, easing, start: performance.now(), resolve };
+    document.getElementById('reset-button').addEventListener('click', () => {
+      viewB.setDefaultOrientation();
+      updateTransformationMatrix();
+      updateTransformedStressMatrix();
     });
-  }
-  function stepAnimation() {
-    if (!anim) return;
-    const t = anim.duration > 0 ? Math.min((performance.now() - anim.start) / anim.duration, 1) : 1;
-    group.quaternion.copy(anim.from).slerp(anim.to, anim.easing(t));
-    if (t >= 1) { const done = anim; anim = null; done.resolve(true); }
-  }
 
-  function update() {
-    stepAnimation();
-    updateRotationMatrix();
-    updateRotatingAxes();
-    updateArrows();
-    updateLabelFade();
-  }
-
-  // Mouse / touch drag rotation
-  let dragging = false, lastX = 0, lastY = 0;
-  const el = renderer.domElement;
-  el.addEventListener("pointerdown", e => {
-    dragging = true; lastX = e.clientX; lastY = e.clientY;
-    if (anim) { anim.resolve(false); anim = null; } // dragging interrupts any animation
-    el.setPointerCapture(e.pointerId);
-  });
-  el.addEventListener("pointermove", e => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX, dy = e.clientY - lastY;
-    lastX = e.clientX; lastY = e.clientY;
-    // Rotate around world axes so dragging always feels consistent
-    const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * 0.01);
-    const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy * 0.01);
-    group.quaternion.premultiply(qy).premultiply(qx);
-  });
-  const stop = () => { dragging = false; };
-  el.addEventListener("pointerup", stop);
-  el.addEventListener("pointercancel", stop);
-
-  function resize() {
-    const w = container.clientWidth, h = container.clientHeight;
-    if (!w || !h) return;
-    renderer.setSize(w, h);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-  }
-  new ResizeObserver(resize).observe(container);
-  resize();
-
-  return { renderer, scene, camera, update, animateRotationTo };
-}
-
-const viewB = makeView(document.getElementById("panelB"));
-const rotReadout = document.getElementById("rotReadout");
-window.animateRotationTo = viewB.animateRotationTo; // e.g. animateRotationTo(new THREE.Quaternion(0.3, 0.5, 0, 0.8), 1500)
-
-function animate() {
-  requestAnimationFrame(animate);
-  viewB.update(); // reads matrixCopy and updates rotationMatrix every frame
-  const rotText = "rotationMatrix = [\n" +
-    rotationMatrix.map(r => "  [" + r.map(v => v.toFixed(3)).join(", ") + "]").join(",\n") + "\n]";
-  if (rotText !== rotReadout.textContent) rotReadout.textContent = rotText;
-  viewB.renderer.render(viewB.scene, viewB.camera);
-}
-animate();
-
-// ---- Chart.js panel (Canvas A) ----
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-
-// Principal values driving the chart (assumed s1 >= s2 >= s3).
-// After changing them, call updateChart().
-let s1 = 4, s2 = 1.5, s3 = -1;
-
-// Draws the three circles and the filled region (inside C, outside A and B),
-// plus the s1/s2/s3 labels. Circles use one px-per-unit scale so they stay round.
-const mohrPlugin = {
-  id: "mohr",
-  afterLayout(chart) {
-    // Keep x and y in equal units: set the y range from the x range and plot shape.
-    const { chartArea, scales: { x } } = chart;
-    const halfY = (x.max - x.min) / chartArea.width * chartArea.height / 2;
-    const cur = chart.options.scales.y.max;
-    if (!(Math.abs(halfY - (cur || 0)) <= halfY * 0.005) && !mohrPlugin._pending) {
-      mohrPlugin._pending = true;
-      chart.options.scales.y.min = -halfY;
-      chart.options.scales.y.max = halfY;
-      requestAnimationFrame(() => { mohrPlugin._pending = false; chart.update("none"); });
-    }
-  },
-  beforeDatasetsDraw(chart) {
-    const { ctx, chartArea, scales: { x, y } } = chart;
-    const y0 = y.getPixelForValue(0);
-    const pxPerUnit = Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0));
-    const circle = (a, b) => ({ cx: x.getPixelForValue((a + b) / 2), r: Math.abs(a - b) / 2 * pxPerUnit });
-    const circles = [circle(s1, s3), circle(s1, s2), circle(s2, s3)].filter(c => c.r > 0); // C, A, B
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
-    ctx.clip();
-    // Fill: inside C, outside A and B (even-odd rule)
-    ctx.beginPath();
-    for (const c of circles) { ctx.moveTo(c.cx + c.r, y0); ctx.arc(c.cx, y0, c.r, 0, 2 * Math.PI); }
-    ctx.globalAlpha = 0.3;
-    ctx.fillStyle = css("--accent");
-    ctx.fill("evenodd");
-    // Outlines
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = css("--text");
-    ctx.lineWidth = 1.5;
-    for (const c of circles) { ctx.beginPath(); ctx.arc(c.cx, y0, c.r, 0, 2 * Math.PI); ctx.stroke(); }
-    ctx.restore();
-  },
-  afterDatasetsDraw(chart) {
-    const { ctx, scales: { x, y } } = chart;
-    const y0 = y.getPixelForValue(0);
-    ctx.save();
-    ctx.fillStyle = css("--text");
-    ctx.font = "13px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    [["s1", s1], ["s2", s2], ["s3", s3]].forEach(([name, v]) => {
-      ctx.fillText(name, x.getPixelForValue(v), y0 + 18);
+    document.getElementById('principal-button').addEventListener('click', () => {
+      viewB.setPrincipalOrientation();
+      updateTransformationMatrix();
+      updateTransformedStressMatrix();
     });
-    ctx.restore();
-  }
-};
 
-const chart = new Chart(document.getElementById("chartA"), {
-  type: "scatter",
-  plugins: [mohrPlugin],
-  data: {
-    datasets: [{
-      label: "s values",
-      data: [],
-      showLine: false,
-      pointRadius: 5
-    }]
-  },
-  options: {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: { legend: { display: false } },
-    scales: {
-      x: { min: -2, max: 6, title: { display: true, text: "sigma" } },
-      y: { min: -3, max: 3, title: { display: true, text: "tau" } }
+    document.getElementById('shear-button').addEventListener('click', () => {
+      viewB.setPrincipalShearOrientation();
+      updateTransformationMatrix();
+      updateTransformedStressMatrix();
+    });
+
+    /* --- Section 3 - Define Mohr's Circle --- */
+    const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    var mohrCanvas = document.getElementById('mohr-canvas');
+
+    const mohrPlugin = {
+      id: "mohr",
+      afterLayout(chart) {
+        // Keep x and y in equal units: set the x range from the y range and plot shape.
+        const { chartArea, scales: { x, y } } = chart;
+        const halfX = (y.max - y.min) / chartArea.height * chartArea.width / 2;
+        const centerX = (x.min + x.max) / 2;
+        const curHalfX = (x.max - x.min) / 2;
+        if (!(Math.abs(halfX - curHalfX) <= halfX * 0.005) && !mohrPlugin._pending) {
+          mohrPlugin._pending = true;
+          chart.options.scales.x.min = centerX - halfX;
+          chart.options.scales.x.max = centerX + halfX;
+          requestAnimationFrame(() => { mohrPlugin._pending = false; chart.update("none"); });
+        }
+      },
+      beforeDatasetsDraw(chart) {
+        const { ctx, chartArea, scales: { x, y } } = chart;
+        const y0 = y.getPixelForValue(0);
+        const pxPerUnit = Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0));
+        const circle = (a, b) => ({ cx: x.getPixelForValue((a + b) / 2), r: Math.abs(a - b) / 2 * pxPerUnit });
+        const circles = [circle(principalStresses[0], principalStresses[2]), circle(principalStresses[0], principalStresses[1]), circle(principalStresses[1], principalStresses[2])].filter(c => c.r > 0); // C, A, B
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
+        ctx.clip();
+        // Fill: inside C, outside A and B (even-odd rule)
+        ctx.beginPath();
+        for (const c of circles) { ctx.moveTo(c.cx + c.r, y0); ctx.arc(c.cx, y0, c.r, 0, 2 * Math.PI); }
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = css("--base1");
+        ctx.fill("evenodd");
+        // Outlines
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = css("--base1");
+        ctx.lineWidth = 1.5;
+        for (const c of circles) { ctx.beginPath(); ctx.arc(c.cx, y0, c.r, 0, 2 * Math.PI); ctx.stroke(); }
+        ctx.restore();
+      },
+      afterDatasetsDraw(chart) {
+        const { ctx, scales: { x, y } } = chart;
+        const y0 = y.getPixelForValue(0);
+        ctx.save();
+        ctx.fillStyle = css("--base3");
+        ctx.font = "13px Inconsolata, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        // sigma literal character was giving me an annoying highlight in vs code so i replaced it
+        [["\u03c3₁", principalStresses[0]], ["\u03c3₂", principalStresses[1]], ["\u03c3₃", principalStresses[2]]].forEach(([name, v]) => {
+          ctx.fillText(name, x.getPixelForValue(v), y0 + 18);
+        });
+
+        // give values for each face
+        let tsv = transformedStressMatrix();
+
+        // x-face
+        ctx.font = "bold 13px Inconsolata, system-ui, sans-serif";
+        ctx.strokeStyle = css("--base02");
+        ctx.lineWidth = 3;
+        ctx.fillStyle = css("--red");
+        ctx.strokeText(`x': (${fmt(tsv[0][0])}, ${fmt(Math.sqrt(tsv[0][1]**2 + tsv[0][2]**2))})`, x.getPixelForValue(tsv[0][0]), y.getPixelForValue(Math.sqrt(tsv[0][1]**2 + tsv[0][2]**2)) - 18);
+        ctx.fillText(`x': (${fmt(tsv[0][0])}, ${fmt(Math.sqrt(tsv[0][1]**2 + tsv[0][2]**2))})`, x.getPixelForValue(tsv[0][0]), y.getPixelForValue(Math.sqrt(tsv[0][1]**2 + tsv[0][2]**2)) - 18);
+        
+
+        // y-face
+        ctx.fillStyle = css("--green");
+        ctx.strokeText(`y': (${fmt(tsv[1][1])}, ${fmt(Math.sqrt(tsv[1][0]**2 + tsv[1][2]**2))})`, x.getPixelForValue(tsv[1][1]), y.getPixelForValue(Math.sqrt(tsv[1][0]**2 + tsv[1][2]**2)) - 18);
+        ctx.fillText(`y': (${fmt(tsv[1][1])}, ${fmt(Math.sqrt(tsv[1][0]**2 + tsv[1][2]**2))})`, x.getPixelForValue(tsv[1][1]), y.getPixelForValue(Math.sqrt(tsv[1][0]**2 + tsv[1][2]**2)) - 18);
+
+        // z-face
+        ctx.fillStyle = css("--blue");
+        ctx.strokeText(`z': (${fmt(tsv[2][2])}, ${fmt(Math.sqrt(tsv[2][0]**2 + tsv[2][1]**2))})`, x.getPixelForValue(tsv[2][2]), y.getPixelForValue(Math.sqrt(tsv[2][0]**2 + tsv[2][1]**2)) - 18);
+        ctx.fillText(`z': (${fmt(tsv[2][2])}, ${fmt(Math.sqrt(tsv[2][0]**2 + tsv[2][1]**2))})`, x.getPixelForValue(tsv[2][2]), y.getPixelForValue(Math.sqrt(tsv[2][0]**2 + tsv[2][1]**2)) - 18);
+        ctx.restore();
+      }
+    };
+
+    chart = new Chart(mohrCanvas, {
+      type: "scatter",
+      plugins: [mohrPlugin],
+      data: {
+        datasets: [
+          {
+            label: "X Face",
+            data: [],
+            showLine: false,
+            pointRadius: 5
+          },
+          {
+            label: "Y Face",
+            data: [],
+            showLine: false,
+            pointRadius: 5
+          },
+          {
+            label: "Z Face",
+            data: [],
+            showLine: false,
+            pointRadius: 5
+          },
+          {
+            label: "Principal Stresses",
+            data: [],
+            showLine: false,
+            pointRadius: 5
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { min: -2, max: 6, title: { display: true, text: "Normal Stress, \u03c3" } },
+          y: { min: -3, max: 3, title: { display: true, text: "Shear Stress Magnitude, τ" } }
+        }
+      }
+    });
+
+    function applyChartTheme() {
+      const text = css("--base3"), grid = css("--base0"), principalColor = css("--base3"), xFace = css("--red"), yFace = css("--green"), zFace = css("--blue");
+      for (const axis of [chart.options.scales.x, chart.options.scales.y]) {
+        axis.title.color = text;
+        axis.ticks = { color: text };
+        axis.grid = { color: grid };
+        axis.border = { color: grid };
+      }
+      const ds = chart.data.datasets[3];
+      ds.borderColor = principalColor;
+      ds.backgroundColor = principalColor;
+
+      const ds2 = chart.data.datasets[0];
+      ds2.borderColor = xFace;
+      ds2.backgroundColor = xFace;
+      const ds3 = chart.data.datasets[1];
+      ds3.borderColor = yFace;
+      ds3.backgroundColor = yFace;
+      const ds4 = chart.data.datasets[2];
+      ds4.borderColor = zFace;
+      ds4.backgroundColor = zFace;
+      chart.update("none");
     }
-  }
-});
 
-function applyChartTheme() {
-  const text = css("--text"), grid = css("--border"), accent = css("--accent");
-  for (const axis of [chart.options.scales.x, chart.options.scales.y]) {
-    axis.title.color = text;
-    axis.ticks = { color: text };
-    axis.grid = { color: grid };
-    axis.border = { color: grid };
-  }
-  const ds = chart.data.datasets[0];
-  ds.borderColor = accent;
-  ds.backgroundColor = accent;
-  chart.update("none");
-}
+    function updateChart() {
+      const span = (principalStresses[0] - principalStresses[2]) || 1;
+      const pad = span * 0.15;
+      chart.options.scales.y.min = -span / 2 - pad;
+      chart.options.scales.y.max = span / 2 + pad;
+      chart.data.datasets[3].data = [{ x: principalStresses[0], y: 0 }, { x: principalStresses[1], y: 0 }, { x: principalStresses[2], y: 0 }];
 
-function updateChart() {
-  const span = (s1 - s3) || 1;
-  const pad = span * 0.15;
-  chart.options.scales.x.min = s3 - pad;
-  chart.options.scales.x.max = s1 + pad;
-  chart.data.datasets[0].data = [{ x: s1, y: 0 }, { x: s2, y: 0 }, { x: s3, y: 0 }];
-  chart.update("none");
-}
+      let tsv = transformedStressMatrix();
+      chart.data.datasets[0].data = [{ x: tsv[0][0], y: Math.sqrt(tsv[0][1]**2 + tsv[0][2]**2) }];
+      chart.data.datasets[1].data = [{ x: tsv[1][1], y: Math.sqrt(tsv[1][0]**2 + tsv[1][2]**2) }]; 
+      chart.data.datasets[2].data = [{ x: tsv[2][2], y: Math.sqrt(tsv[2][0]**2 + tsv[2][1]**2) }];
+      chart.update("none");
+    }
 
-applyChartTheme();
-updateChart();
-window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyChartTheme);
-</script>
-</body>
+    applyChartTheme();
+    updateChart();
+  </script>
 </html>
